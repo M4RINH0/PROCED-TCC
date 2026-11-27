@@ -102,6 +102,38 @@ esperando até 2 minutos por resposta. Ele também pode ser acionado à mão (ab
 Aquecer API, Run workflow), por exemplo antes de uma apresentação. O GitHub pode atrasar
 execuções agendadas, por isso ele complementa o cron-job.org em vez de substituí-lo.
 
+## API sem acesso ao Supabase (27/11/2026)
+
+O plano gratuito do Supabase permite 5,5 GB de tráfego de saída por mês. Cada instância
+nova da API relia as quatro tabelas inteiras do banco, e o tráfego chegou a 11,22 GB em
+novembro de 2026, com aviso de bloqueio do projeto.
+
+Desde então a API lê as tabelas de arquivos em `backend/dados/` (JSON comprimido, 3,1 MB
+no total), publicados junto com a função pelo `includeFiles` do `backend/vercel.json`.
+Ela não acessa mais o Supabase em produção e não precisa das variáveis `SUPABASE_URL` e
+`SUPABASE_SECRET_KEY`.
+
+| Arquivo | Consulta | Linhas |
+|---|---|---|
+| `fato_consumo_domiciliar-*.json.gz` | POF 2017 a 2018 | 52.102 |
+| `fato_consumo_pof_historica-*.json.gz` | POFs 2002 a 2003 e 2008 a 2009 | 88.726 |
+| `projecoes_populacao_idade-76c0283d5513.json.gz` | 27 UFs, sexo Ambos, 2018 em diante | 130.221 |
+| `projecoes_populacao_idade-2e2d3ab4d448.json.gz` | 27 UFs, Homem e Mulher, 2026 em diante | 221.130 |
+
+- **Como gerar:** na pasta `backend/`, com o `.env` preenchido,
+  `python -m etl.instantaneo`. O gerador roda as mesmas consultas da classe `Dados` e
+  grava exatamente o que o Supabase devolve. Só é preciso gerar de novo se as tabelas
+  mudarem no banco; depois, publique a API.
+- **Conferência de 27/11/2026:** 12 consultas (Brasil, regiões e UFs, com e sem os
+  controles de simulação, Simulador e Comparar) deram respostas idênticas na API lendo
+  os arquivos e na API de produção lendo o Supabase. A carga das tabelas caiu de cerca
+  de 60 s para 0,9 s.
+- **Cenários do Simulador (RF09):** sem banco, ficam na memória da instância da API.
+  "Recuperado de cenário já calculado" vale enquanto a instância estiver ligada.
+- **Sem a pasta `backend/dados/`,** a API volta a ler do Supabase, como antes.
+- **CI:** a consistência no banco real (`pytest -m integracao`) deixou de rodar a cada
+  push na `main` e agora só roda à mão (Actions, CI, Run workflow).
+
 ## Front-end (`proced-web`)
 
 - `frontend/vercel.json` fixa o Vite como framework, `npm ci`, `npm run build`

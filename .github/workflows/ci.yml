@@ -5,6 +5,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:  # a consistência no banco real só roda à mão
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -62,8 +63,9 @@ jobs:
 
   integracao:
     name: Consistência no banco real (Supabase)
-    # só na principal: lê o banco com a chave secreta guardada nos secrets do GitHub
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # só à mão (Actions, CI, Run workflow): lê o banco inteiro com a chave secreta e gasta
+    # a cota de tráfego do plano gratuito do Supabase; a API em produção lê backend/dados/
+    if: github.event_name == 'workflow_dispatch'
     needs: backend
     runs-on: ubuntu-latest
     defaults:

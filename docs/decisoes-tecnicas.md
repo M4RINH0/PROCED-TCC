@@ -133,3 +133,11 @@ a página acorda a API por trás ao abrir e as respostas ficam em memória duran
 Um cron externo (cron-job.org, a cada 5 minutos) mantém a instância ligada. Detalhes e
 configuração em [Publicação](deploy.md). Conferido num navegador headless com a API
 bloqueada pelo CORS: o Panorama abriu com os valores, sem mensagem de erro.
+
+**Leitura das tabelas por arquivos locais (27/11/2026).** O tráfego de saída do Supabase
+passou do limite do plano gratuito (11,22 GB de 5,5 GB em novembro), porque cada instância
+nova da API no Vercel relia as tabelas inteiras. Como as tabelas são estáticas, a API passou
+a ler as mesmas consultas de arquivos em `backend/dados/` (`app/arquivos.py`, gerados por
+`python -m etl.instantaneo`), com a mesma interface do cliente do Supabase: a classe `Dados`,
+os serviços e as fórmulas não mudaram. As respostas conferidas foram idênticas às da API
+lendo o banco, e a carga caiu de cerca de 60 s para 0,9 s. Detalhes em [Publicação](deploy.md).

@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app import supabase
+from app.arquivos import ClienteArquivos
 from app.config import Configuracao, ErroFonteDados
 from app.dados import obter_dados
 from app.main import criar_app
@@ -70,7 +71,9 @@ def test_fonte_indisponivel_vira_503():
     assert r.json() == {"detail": "Fonte de dados indisponível no momento"}
 
 
-def test_sem_credenciais_vira_503_sem_expor_detalhe(monkeypatch):
+def test_sem_credenciais_vira_503_sem_expor_detalhe(monkeypatch, tmp_path):
+    # sem os arquivos locais (backend/dados/), a API depende do Supabase
+    monkeypatch.setattr("app.dados.PASTA_DADOS", tmp_path)
     monkeypatch.setattr(supabase, "carregar_configuracao", lambda **_: CONFIG)
     supabase.obter_cliente.cache_clear()
     obter_dados.cache_clear()
@@ -78,6 +81,24 @@ def test_sem_credenciais_vira_503_sem_expor_detalhe(monkeypatch):
         r = TestClient(criar_app(CONFIG)).get("/projecoes/serie", params=PARAMS)
         assert r.status_code == 503
         assert "SUPABASE" not in r.text
+    finally:
+        supabase.obter_cliente.cache_clear()
+        obter_dados.cache_clear()
+
+
+def test_com_arquivos_locais_responde_sem_credenciais_do_supabase(monkeypatch, tmp_path):
+    from etl.instantaneo import gerar
+    from test.test_arquivos import ClienteCompleto
+
+    gerar(ClienteCompleto(), tmp_path)
+    monkeypatch.setattr("app.dados.PASTA_DADOS", tmp_path)
+    monkeypatch.setattr(supabase, "carregar_configuracao", lambda **_: CONFIG)
+    supabase.obter_cliente.cache_clear()
+    obter_dados.cache_clear()
+    try:
+        r = TestClient(criar_app(CONFIG)).get("/localidades")
+        assert r.status_code == 200
+        assert isinstance(obter_dados()._cliente, ClienteArquivos)
     finally:
         supabase.obter_cliente.cache_clear()
         obter_dados.cache_clear()

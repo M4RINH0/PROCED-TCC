@@ -11,7 +11,9 @@ import json
 import threading
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
+from app.arquivos import PASTA_DADOS, ClienteArquivos, tem_arquivos
 from app.dominio import ANO_INICIAL, ANO_REFERENCIA_POF, BRASIL, SEXO_AMBOS, UFS, sem_repeticao, ufs_explicitas
 from app.supabase import ClienteSupabase, obter_cliente
 
@@ -235,7 +237,13 @@ class Dados:
         return sorted(self._por_sexo(localidade))
 
 
+def escolher_cliente(pasta: Path | None = None):
+    """Arquivos locais quando existirem (backend/dados/, ver app/arquivos.py); senão, o Supabase."""
+    pasta = pasta or PASTA_DADOS
+    return ClienteArquivos(pasta) if tem_arquivos(pasta) else obter_cliente()
+
+
 @lru_cache
 def obter_dados() -> Dados:
     """Dependência das rotas: uma instância para a aplicação inteira."""
-    return Dados(obter_cliente())
+    return Dados(escolher_cliente())
